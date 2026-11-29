@@ -54,6 +54,17 @@ cargo check --workspace
 cargo test --workspace
 ```
 
+### 使用 Nix
+
+仓库自带 `flake.nix`，可在 NixOS/Nix 上直接构建、安装并通过模块部署 Relay：
+
+```sh
+nix build .#tractor-beam          # 客户端（GUI + 注入器 + Windows Hook）
+nix build .#tractor-beam-relay    # Relay 服务器
+```
+
+详见 [docs/nix.md](docs/nix.md)。
+
 ## 文档
 
 - [docs/architecture.md](docs/architecture.md)：组件边界和数据流。
@@ -62,6 +73,7 @@ cargo test --workspace
 - [docs/relay-observability.md](docs/relay-observability.md)：Relay Server 日志、指标、Trace 和容量判断。
 - [docs/lan.md](docs/lan.md)：局域网与虚拟局域网直连。
 - [docs/security.md](docs/security.md)：安全边界。
+- [docs/nix.md](docs/nix.md)：使用 Nix / NixOS 构建与部署。
 - [roadmap.md](roadmap.md)：阶段规划。
 - [CONTRIBUTING.md](CONTRIBUTING.md)：贡献指南。
 

@@ -76,6 +76,18 @@ cargo check --workspace
 cargo test --workspace
 ```
 
+### With Nix
+
+The repository ships a `flake.nix` for reproducible builds, installation and
+relay deployment on NixOS/Nix:
+
+```sh
+nix build .#tractor-beam          # client (GUI + injector + Windows hook)
+nix build .#tractor-beam-relay    # relay server
+```
+
+See [docs/nix.en.md](docs/nix.en.md).
+
 ## Documentation
 
 - [docs/architecture.en.md](docs/architecture.en.md): component boundaries and data flow.
@@ -84,6 +96,7 @@ cargo test --workspace
 - [docs/relay-observability.en.md](docs/relay-observability.en.md): Relay Server logs, metrics, traces, and capacity guidance.
 - [docs/lan.en.md](docs/lan.en.md): LAN and virtual-LAN direct sessions.
 - [docs/security.en.md](docs/security.en.md): security boundaries.
+- [docs/nix.en.md](docs/nix.en.md): building and deploying with Nix / NixOS.
 - [roadmap.en.md](roadmap.en.md): staged roadmap.
 - [CONTRIBUTING.md](CONTRIBUTING.md): contribution guidance.
 

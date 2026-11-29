@@ -27,6 +27,10 @@ const SIDECAR_MARKER_HEADER: &str = "tractor-beam-winmm-sidecar-v2";
 const REGISTRY_KEY: &str = r"HKCU\Software\Wine\AppDefaults\isaac-ng.exe\DllOverrides";
 const REGISTRY_VALUE: &str = "winmm";
 const NATIVE_OVERRIDE: &str = "native,builtin";
+// NixOS does not provide the 32-bit ELF loader (`/lib/ld-linux.so.2`) outside
+// the Steam FHS, so `proton` must be launched through `steam-run` there. The
+// Nix wrapper points this at a small shim that uses `steam-run` when present.
+const PROTON_RUNNER_ENV: &str = "TRACTOR_BEAM_PROTON_RUNNER";
 const MAPS_RETRY_INTERVAL: Duration = Duration::from_millis(100);
 const MAPS_RETRY_ATTEMPTS: u32 = 100;
 
@@ -225,7 +229,9 @@ impl ProtonRuntime {
     }
 
     fn run_registry<const N: usize>(&self, args: [&str; N]) -> Result<Output, InjectorError> {
-        Command::new(&self.proton)
+        let runner = std::env::var_os(PROTON_RUNNER_ENV).filter(|value| !value.is_empty());
+        let mut command = proton_command(&self.proton, runner.as_deref());
+        command
             .arg("runinprefix")
             .arg("reg.exe")
             .args(args)
@@ -235,6 +241,20 @@ impl ProtonRuntime {
             .env("SteamGameId", ISAAC_APP_ID)
             .output()
             .map_err(|error| step_io_with_path(error, &self.proton))
+    }
+}
+
+fn proton_command<Runner: AsRef<std::ffi::OsStr>>(
+    proton: &Path,
+    runner: Option<Runner>,
+) -> Command {
+    match runner {
+        Some(runner) => {
+            let mut command = Command::new(runner);
+            command.arg(proton);
+            command
+        }
+        None => Command::new(proton),
     }
 }
 
@@ -547,7 +567,30 @@ fn hex_digit(value: u8) -> Option<u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::os::unix::process::ExitStatusExt;
+    use std::{ffi::OsStr, os::unix::process::ExitStatusExt};
+
+    #[test]
+    fn proton_runner_prefixes_the_proton_command() {
+        let command = proton_command(
+            Path::new("/steam/Proton/proton"),
+            Some(OsStr::new("/run/current-system/sw/bin/steam-run")),
+        );
+        assert_eq!(
+            command.get_program(),
+            OsStr::new("/run/current-system/sw/bin/steam-run")
+        );
+        assert_eq!(
+            command.get_args().map(OsStr::to_owned).collect::<Vec<_>>(),
+            [OsStr::new("/steam/Proton/proton")]
+        );
+    }
+
+    #[test]
+    fn absent_proton_runner_invokes_proton_directly() {
+        let command = proton_command(Path::new("/steam/Proton/proton"), None::<&OsStr>);
+        assert_eq!(command.get_program(), OsStr::new("/steam/Proton/proton"));
+        assert_eq!(command.get_args().count(), 0);
+    }
 
     #[test]
     fn marker_round_trips_original_override() {

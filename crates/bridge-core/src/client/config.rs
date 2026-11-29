@@ -570,13 +570,50 @@ pub fn bundle_config_path() -> Option<PathBuf> {
     bundle_directory().map(|directory| directory.join(CLIENT_CONFIG_FILE))
 }
 
+/// Returns the directory that stores the client `config.toml` and logs.
+///
+/// A portable bundle keeps these files next to the executable. When the
+/// executable lives in a read-only location (for example `/nix/store` on NixOS)
+/// this falls back to the per-user configuration directory so the client can
+/// still persist the selected relay and write logs.
 pub fn bundle_directory() -> Option<PathBuf> {
     if let Some(path) = env::var_os("TRACTOR_BEAM_BUNDLE_DIR") {
         return Some(PathBuf::from(path));
     }
+    if let Some(directory) = executable_directory()
+        && is_writable_directory(&directory)
+    {
+        return Some(directory);
+    }
+    let directory = user_config_directory()?;
+    fs::create_dir_all(&directory).ok()?;
+    Some(directory)
+}
+
+fn executable_directory() -> Option<PathBuf> {
     env::current_exe()
         .ok()
         .and_then(|path| path.parent().map(Path::to_path_buf))
+}
+
+fn is_writable_directory(directory: &Path) -> bool {
+    let probe = directory.join(format!(".tractor-beam-write-probe-{}", std::process::id()));
+    match fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&probe)
+    {
+        Ok(file) => {
+            drop(file);
+            let _ = fs::remove_file(&probe);
+            true
+        }
+        Err(_) => false,
+    }
+}
+
+fn user_config_directory() -> Option<PathBuf> {
+    directories::BaseDirs::new().map(|dirs| dirs.config_dir().join("tractor-beam"))
 }
 
 fn load_config_file(path: &Path) -> Result<ClientConfig, ClientConfigError> {
